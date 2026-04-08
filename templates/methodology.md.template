@@ -1,0 +1,212 @@
+# Shadow Repo — Extraction Methodology
+
+Detailed rules for distilling semantic knowledge from source code into specs. Read this before extracting.
+
+---
+
+## 1. Feature Tree Construction
+
+### Classification
+
+| Type | Definition | Owns files? |
+|------|-----------|-------------|
+| **business** | Delivers direct user value: a user-facing capability or workflow. | Yes |
+| **platform** | Technical infrastructure consumed by multiple business features. | Yes |
+| **cross-cutting** | Patterns, conventions, or constraints that span >50% of modules. | No — describes patterns, does not own files. |
+
+### Tree Rules
+
+- Root features represent major subsystems. Sub-features represent distinct capabilities within a subsystem.
+- If a feature accumulates >15 `key_files`, split it into sub-features.
+- If a feature has <3 `key_files`, it is too granular — merge it into a sibling or parent.
+- Every source file belongs to exactly one feature's `key_files`. No file is unassigned; no file appears twice.
+- Cross-cutting features have an empty `key_files` array. They describe patterns observed across other features' files.
+- Parent field uses the parent's `feature_id`. Root features have no parent.
+
+### Naming
+
+- Use kebab-case: `user-auth`, `payment-processing`, `database-migrations`.
+- Sub-features: `parent-slug/child-slug` — e.g., `api-gateway/rate-limiting`.
+- Be specific. Prefer `error-handling` over `utils`. Prefer `stripe-integration` over `payments-misc`.
+
+### Example Tree
+
+```
+auth                    (business)   — 8 files
+  auth/oauth            (business)   — 4 files
+  auth/session-mgmt     (business)   — 5 files
+api-gateway             (platform)   — 6 files
+  api-gateway/routing   (platform)   — 4 files
+data-layer              (platform)   — 7 files
+  data-layer/migrations (platform)   — 3 files
+notifications           (business)   — 5 files
+error-handling          (cross-cutting) — 0 files
+logging-conventions     (cross-cutting) — 0 files
+```
+
+---
+
+## 2. Spec Types — What to Extract
+
+For each type below: extract it when you see the trigger signal. The good/bad examples show the difference between capturing WHY (valuable) and restating WHAT (worthless).
+
+### intent
+
+**Trigger:** A module, class, or function exists to solve a specific problem, and the reason is not obvious from its name.
+
+| Quality | Example |
+|---------|---------|
+| Good | "The `TokenBucket` class exists because the external payment API enforces a 100 req/s limit with no retry-after header, so the app must self-throttle." |
+| Bad | "The `TokenBucket` class implements a token bucket algorithm for rate limiting." |
+
+### contract
+
+**Trigger:** An interface, API boundary, or data format that other code depends on. Breaking it would cause failures elsewhere.
+
+| Quality | Example |
+|---------|---------|
+| Good | "Webhook handlers must return 200 within 5 seconds or Stripe retries with exponential backoff up to 3 times. The `event.type` field determines routing; unrecognized types must be accepted silently (200) to avoid blocking future event types." |
+| Bad | "The webhook endpoint receives POST requests from Stripe and returns a 200 status code." |
+
+### convention
+
+**Trigger:** A repeated pattern across 3+ files that is not enforced by a linter or type system.
+
+| Quality | Example |
+|---------|---------|
+| Good | "All repository classes return `null` (not exceptions) for not-found cases because the service layer distinguishes between 'missing' (create default) and 'error' (propagate). This is not type-enforced — new repos must follow manually." |
+| Bad | "Repository classes return null when an entity is not found." |
+
+### constraint
+
+**Trigger:** A limitation, invariant, or non-obvious restriction that must be preserved. Often discovered after a bug.
+
+| Quality | Example |
+|---------|---------|
+| Good | "Database connections must not be held across `await` boundaries in the request handler because the pool is limited to 10 connections and a slow downstream call would starve other requests. Introduced after the 2024-03 outage." |
+| Bad | "The database connection pool size is set to 10." |
+
+### decision
+
+**Trigger:** A technology choice, architectural pattern, or approach where alternatives existed and the choice was deliberate.
+
+| Quality | Example |
+|---------|---------|
+| Good | "JWT with short-lived tokens (15 min) + refresh tokens was chosen over server-side sessions because the system runs across 3 regions and session replication added ~200ms latency to every authenticated request." |
+| Bad | "The application uses JWT tokens for authentication." |
+
+### context
+
+**Trigger:** Background knowledge needed to understand a subsystem — history, business domain, external dependencies.
+
+| Quality | Example |
+|---------|---------|
+| Good | "The `legacy_account_id` field maps to the v1 billing system (deprecated Q2 2024). It must be preserved in all account responses because the mobile app v3.x (still 18% of traffic) uses it for deep linking. Safe to remove after v3.x sunset." |
+| Bad | "The account model has a `legacy_account_id` field from an older system." |
+
+### change
+
+**Trigger:** An active migration, deprecation, or planned refactor that is partially complete.
+
+| Quality | Example |
+|---------|---------|
+| Good | "Migrating from REST to GraphQL. Modules in `src/api/graphql/` are new; `src/api/rest/` endpoints are frozen (no new features). Both run in parallel. REST removal blocked on mobile app v4.0 release (ETA Q3). Controllers in `rest/` that have a GraphQL equivalent are marked with `@deprecated`." |
+| Bad | "The project is migrating from REST to GraphQL." |
+
+### Spec Granularity
+
+- **One spec = one piece of knowledge.** If you need >3 sentences in `summary`, the spec is too broad — split it.
+- If two specs always apply together and neither makes sense alone, merge them.
+- Use the `detail` field for extended context, examples, or historical background that supports the summary.
+- A spec with only a `summary` and no `detail` is perfectly fine if the knowledge is simple.
+
+---
+
+## 3. Anchor Quality
+
+### Required Fields
+
+Every anchor must have a `file` field (relative path from repo root). This is non-negotiable.
+
+Optional but recommended:
+- `symbols`: function names, class names, or exported identifiers that the spec describes.
+- `line_range`: `[start, end]` line numbers. Use only when the spec applies to a specific section, not the whole file.
+
+### Multi-File Anchoring
+
+Anchor a spec to ALL files it applies to, not just the "primary" one:
+
+- **Convention spec** — anchor to every file that follows the convention (or a representative sample of 3-5 files if >10 follow it).
+- **Interface contract** — anchor to the interface definition AND its implementations.
+- **Decision spec** — anchor to the config file AND the usage sites that rely on the decision.
+
+### Examples
+
+**Good anchoring:**
+```json
+{
+  "anchors": [
+    { "file": "src/auth/jwt-strategy.ts", "symbols": ["JwtStrategy", "validate"] },
+    { "file": "src/config/auth.ts", "symbols": ["JWT_EXPIRY", "REFRESH_TOKEN_TTL"] },
+    { "file": "src/auth/refresh-token.service.ts", "symbols": ["RefreshTokenService"] }
+  ]
+}
+```
+
+**Bad anchoring:**
+```json
+{
+  "anchors": [
+    { "file": "src/auth/" }
+  ]
+}
+```
+Directories are not valid anchors. Anchor to specific files.
+
+---
+
+## 4. Relations Between Specs
+
+### When to Add Relations
+
+- **During Phase 3 (Extract):** When you notice a direct dependency or conflict while reading files, add `depends_on` or `conflicts_with` immediately. You know the target spec_id because you just created it or it is in the same feature.
+- **During Phase 5 (Synthesize):** Query specs across features. Add `relates_to` for cross-feature patterns. Add `supersedes` when a newer spec replaces an older one.
+
+### Relation Types
+
+| Type | Meaning | Example |
+|------|---------|---------|
+| `depends_on` | This spec's knowledge assumes the target spec is true. If the target changes, this spec may need updating. | `api-gateway/contract/auth-header-format` depends_on `auth/decision/jwt-over-sessions` — the gateway validates JWTs because auth chose JWT. |
+| `conflicts_with` | These two specs describe tensions or tradeoffs. Both are true, but they pull in opposite directions. | `data-layer/constraint/connection-pool-limit` conflicts_with `notifications/intent/real-time-delivery` — real-time delivery wants long-held connections, but the pool is limited. |
+| `supersedes` | This spec replaces the target. The target should be marked `superseded`. | `api-gateway/decision/graphql-adoption` supersedes `api-gateway/decision/rest-api-design` — GraphQL is replacing REST. |
+| `relates_to` | Loosely related knowledge that is useful to read together, but no direct dependency. | `auth/context/legacy-account-id` relates_to `billing/context/v1-billing-sunset` — both deal with the v1 system sunset. |
+
+### Connection Discipline
+
+- Not every spec needs relations. Target roughly 20-30% of specs having at least one relation.
+- `depends_on` and `conflicts_with` carry strong signal — use them whenever the dependency is real.
+- `relates_to` is the weakest relation. Use it sparingly: only when reading both specs together provides insight that neither provides alone.
+- `supersedes` must be paired with marking the target spec's state as `superseded`.
+
+---
+
+## 5. Confidence Calibration
+
+| Score | Criteria | Example |
+|-------|----------|---------|
+| **0.9** | Directly observable: explicit comment, config value, or unambiguous code. | A `// IMPORTANT:` comment explaining why a timeout is set to 30s. |
+| **0.8** | Clear from code structure: naming, module organization, or type signatures make the intent evident. | A `RetryPolicy` class with configurable `maxRetries` and `backoffMs` clearly implements retry logic. |
+| **0.7** | Strong inference from 2+ files: consistent pattern across the codebase. | Every repository returning `null` for not-found (observed in 5 repos, no exceptions). |
+| **0.6** | Reasonable inference from a single file with supporting context. | A `TODO: remove after v4 launch` comment suggesting a deprecation timeline. |
+| **0.5** | Educated guess. State your reasoning in the `detail` field. | "This service likely handles idempotency based on the `requestId` parameter, though no explicit dedup logic is visible — it may be handled by the database unique constraint." |
+| **<0.5** | Do not save. Insufficient evidence. | Guessing at business intent from a variable name alone. |
+
+---
+
+## 6. Efficiency Rules
+
+- **Batch file reads:** Use `read_source_files` with up to 10 files per call. Plan your reads by feature to minimize round trips.
+- **Batch spec saves:** Accumulate specs for each feature, then call `save_specs` once per feature (not once per spec).
+- **Coverage check once:** Call `get_coverage_report` at Phase 4, not after every feature. Per-feature coverage checks waste tool calls.
+- **Depth vs. breadth:** Spend more extraction effort on business features (they carry the most non-obvious knowledge). For cross-cutting features, breadth matters more — identify the pattern and anchor broadly.
+- **Incremental updates:** Only re-read changed files. Query existing specs by file path to decide whether to update or create.

@@ -1,0 +1,43 @@
+{
+  "name": "@shadowrepo/mcp",
+  "version": "0.1.0",
+  "description": "MCP server that distills semantic knowledge from codebases for AI coding agents",
+  "type": "module",
+  "bin": {
+    "shadowrepo-mcp": "./bin/shadowrepo-mcp.js"
+  },
+  "main": "dist/server.js",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "start": "node dist/server.js",
+    "test": "vitest",
+    "lint": "eslint src/",
+    "format": "prettier --write 'src/**/*.ts'"
+  },
+  "keywords": [
+    "mcp",
+    "shadow-repo",
+    "code-intelligence",
+    "ai-coding",
+    "claude-code"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "better-sqlite3": "^11.0.0",
+    "ignore": "^7.0.5",
+    "zod": "^3.24.4"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.8",
+    "@types/node": "^20.11.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.2.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}
