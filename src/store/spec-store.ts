@@ -38,6 +38,10 @@ export class SpecStore {
   private stmtCountByType: Statement;
   private stmtCountByState: Statement;
   private stmtCountByFeature: Statement;
+  private stmtGetCoanchoredFiles: Statement;
+  private stmtGetKnowledgeMap: Statement;
+  private stmtGetFeature: Statement;
+  private stmtGetChildFeatures: Statement;
 
   // ── Transactions ──────────────────────────────────────────
   private saveSpecTxn: Transaction<(spec: Spec) => void>;
@@ -151,6 +155,29 @@ export class SpecStore {
 
     this.stmtCountByFeature = this.db.prepare(
       'SELECT feature_name, COUNT(*) AS cnt FROM specs GROUP BY feature_name',
+    );
+
+    this.stmtGetCoanchoredFiles = this.db.prepare(`
+      SELECT DISTINCT sf2.file_path
+      FROM spec_files sf1
+      JOIN spec_files sf2 ON sf1.spec_id = sf2.spec_id
+      WHERE sf1.file_path = ? AND sf2.file_path != ?
+    `);
+
+    this.stmtGetKnowledgeMap = this.db.prepare(`
+      SELECT s.spec_id, s.feature_name, s.type, s.data,
+             GROUP_CONCAT(sf.file_path) AS files
+      FROM specs s
+      LEFT JOIN spec_files sf ON s.spec_id = sf.spec_id
+      GROUP BY s.spec_id
+    `);
+
+    this.stmtGetFeature = this.db.prepare(
+      'SELECT data FROM features WHERE feature_id = ?',
+    );
+
+    this.stmtGetChildFeatures = this.db.prepare(
+      'SELECT data FROM features WHERE parent = ?',
     );
 
     // ── Build transactions ────────────────────────────────
@@ -312,6 +339,82 @@ export class SpecStore {
       by_state: byState,
       by_feature: byFeature,
     };
+  }
+
+  // ── Graph queries ────────────────────────────────────────
+
+  getCoanchoredFiles(filePath: string): string[] {
+    const rows = this.stmtGetCoanchoredFiles.all(filePath, filePath) as { file_path: string }[];
+    return rows.map((r) => r.file_path);
+  }
+
+  getKnowledgeMap(): Array<{
+    spec_id: string;
+    summary: string;
+    feature_name: string;
+    type: string;
+    files: string[];
+  }> {
+    const rows = this.stmtGetKnowledgeMap.all() as {
+      spec_id: string;
+      feature_name: string;
+      type: string;
+      data: string;
+      files: string | null;
+    }[];
+
+    return rows.map((r) => {
+      const parsed = JSON.parse(r.data);
+      return {
+        spec_id: r.spec_id,
+        summary: parsed.summary || '',
+        feature_name: r.feature_name,
+        type: r.type,
+        files: r.files ? r.files.split(',') : [],
+      };
+    });
+  }
+
+  getFeature(featureId: string): Feature | null {
+    const row = this.stmtGetFeature.get(featureId) as { data: string } | undefined;
+    return row ? (JSON.parse(row.data) as Feature) : null;
+  }
+
+  getChildFeatures(featureId: string): Feature[] {
+    const rows = this.stmtGetChildFeatures.all(featureId) as { data: string }[];
+    return rows.map((r) => JSON.parse(r.data) as Feature);
+  }
+
+  /** Walk up the feature tree to root. Returns [parent, grandparent, ...] */
+  getAncestorFeatures(featureId: string): Feature[] {
+    const ancestors: Feature[] = [];
+    let current = this.getFeature(featureId);
+    while (current?.parent) {
+      const parent = this.getFeature(current.parent);
+      if (!parent) break;
+      ancestors.push(parent);
+      current = parent;
+    }
+    return ancestors;
+  }
+
+  /** Walk down the feature tree. Returns all descendants. */
+  getDescendantFeatures(featureId: string): Feature[] {
+    const descendants: Feature[] = [];
+    const queue = [featureId];
+    while (queue.length > 0) {
+      const id = queue.shift()!;
+      const children = this.getChildFeatures(id);
+      for (const child of children) {
+        descendants.push(child);
+        queue.push(child.feature_id);
+      }
+    }
+    return descendants;
+  }
+
+  rawQuery(sql: string): unknown[] {
+    return this.db.prepare(sql).all();
   }
 
   close(): void {

@@ -1,0 +1,38 @@
+# Shadow Repo — Semantic Distillation
+
+You have `shadowrepo` MCP tools for persisting structured knowledge extracted from code. Explore the codebase yourself using your native tools (Read, Glob, Grep). The MCP tools are only for storage and tracking.
+
+## MCP Tools
+
+- `save_features` — persist feature taxonomy
+- `save_specs` — persist extracted specs (batch 20-50 at a time)
+- `query_specs` — check what's already extracted
+- `get_coverage_report` — see covered vs uncovered files
+- `get_changed_files` — files changed since a commit (for incremental updates)
+
+## What to Do
+
+1. Explore the repo yourself — read README, browse directory structure, read key source files
+2. Identify features as a **tree** — the product itself is the root feature, decomposing into sub-features. Use the `parent` field. Call `save_features`
+3. Read source code and extract specs, call `save_specs` in large batches
+4. Call `get_coverage_report` to find gaps, read uncovered files, extract more specs
+
+## Spec Types
+
+| Type | Extract |
+|------|---------|
+| **intent** | Why does this exist? What role in the system? |
+| **contract** | Verifiable promises — signatures, constraints, guarantees |
+| **convention** | Repeated patterns (>=2x), design patterns |
+| **constraint** | Hard limits — config values, timeouts, business rules |
+| **decision** | Architectural choices — why X over Y |
+| **context** | Business logic, workflows, boundary conditions |
+
+## Quality Rules
+
+- Extract **why**, not **what**
+- Every spec needs evidence (file path, function name, or snippet)
+- `confidence`: 0.9=fact, 0.7=inference, 0.5=guess
+- Anchor specs to ALL relevant files
+- No hallucination — skip if unsure
+- Spec ID: `{feature_slug}/{type}/{short_slug}`
