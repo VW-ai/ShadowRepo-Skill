@@ -4,88 +4,62 @@
 
 | 层面 | 选择 | 理由 |
 |------|------|------|
-| 语言 | TypeScript (strict) | 目标用户群最熟悉 |
-| 运行时 | Node.js >= 20 | TypeScript 原生生态 |
-| 存储 | SQLite (better-sqlite3) | 零配置，本地持久化 |
-| 协议 | MCP SDK | AI Agent 标准协议 |
-| 测试 | Vitest | 快速、TypeScript 原生 |
-| 格式化 | Prettier + ESLint | 行业标准 |
+| 载体 | Claude Code Skills | 透明、交互、无需 server |
+| 存储 | JSON files (.shadowrepo/) | Git 可 diff，零依赖 |
+| Dashboard | HTML + JS | 静态文件，直接打开 |
+| 代码读取 | Claude 原生工具 | Read/Glob/Grep，不需要自己实现 |
+| Git 操作 | Claude Bash tool | git diff/log/blame，按需调用 |
 
 ## 项目结构
 
 ```
-shadowrepo-mcp/
-├── src/
-│   ├── server.ts              # MCP bootstrap: CLI args → store → tools → transport
-│   ├── config.ts              # 常量: SOURCE_EXTS, EXCLUDE_DIRS
-│   ├── types.ts               # Spec, Feature, Anchor, Relation
-│   ├── store/                 # SQLite 持久化
-│   │   ├── spec-store.ts      # CRUD + batch + stats + coverage
-│   │   └── schema.sql.ts      # DDL
-│   ├── tools/                 # MCP tool handlers
-│   │   ├── index.ts           # registerAllTools()
-│   │   ├── scan.ts            # 扫描类 tools
-│   │   ├── write.ts           # 写入类 tools
-│   │   ├── query.ts           # 查询类 tools
-│   │   └── coverage.ts        # 覆盖率 + 增量类 tools
-│   └── code-intel/            # 代码分析（确定性，不用 LLM）
-│       ├── file-discovery.ts  # .gitignore-aware file walker
-│       └── git-ops.ts         # git diff, changed files
-├── templates/
-│   └── CLAUDE.md.template     # Distillation methodology prompt
-├── bin/
-│   └── shadowrepo-mcp.js      # npx entry point
-├── context/                   # submodule → parent ShadowRepo
-└── tests/
+shadowrepo/
+├── skills/                    # Claude Code Skills
+│   ├── build.md               # 构建 spec 图 + feature 树
+│   ├── detect.md              # 代码-spec drift detection
+│   ├── update.md              # 根据 drift 更新 shadowRepo
+│   └── render.md              # 从 spec 数据生成文档
+├── dashboard/                 # HTML 只读可视化
+│   └── index.html             # 读 .shadowrepo/ JSON 渲染
+├── spec/                      # 项目设计文档
+├── context/                   # Parent ShadowRepo（submodule，参考）
+└── CLAUDE.md
 ```
 
-## MCP Tools (v0.1 — 8 tools)
+## .shadowrepo/ 数据结构（目标 repo 中生成）
 
-### 扫描类
-| Tool | Description |
-|------|-------------|
-| `get_repo_structure` | 文件列表 + 目录树 + README 摘要 |
-| `read_source_files` | 批量读源码 (max 10) |
-| `read_documents` | 读 README/CHANGELOG/docs/*.md/ADR |
-
-### 写入类
-| Tool | Description |
-|------|-------------|
-| `save_specs` | 保存 specs（含 anchors, relations, provenance） |
-| `save_features` | 保存 feature taxonomy |
-
-### 查询类
-| Tool | Description |
-|------|-------------|
-| `query_specs` | 按 file/feature/type 查询 |
-
-### 覆盖率 + 增量
-| Tool | Description |
-|------|-------------|
-| `get_coverage_report` | 覆盖率统计 + 未覆盖文件列表 |
-| `get_changed_files` | git diff 获取变更文件 |
-
-## 运行方式
-
-```bash
-# 用户配置（一次性）
-# ~/.claude/settings.json
-{ "mcpServers": { "shadowrepo": { "command": "npx", "args": ["-y", "@shadowrepo/mcp"] } } }
-
-# 开发调试
-node dist/server.js /path/to/target-repo
+```
+target-repo/
+└── .shadowrepo/
+    ├── features.json           # Feature 树
+    ├── specs.json              # Spec 图（所有 specs）
+    ├── coverage.json           # 文件覆盖率
+    ├── meta.json               # Repo 元信息 + 最近扫描时间
+    └── snapshots/              # 历史快照（可选）
 ```
 
-MCP server 通过 stdio transport 与 Claude Code 通信。数据存储在目标 repo 的 `.shadowrepo/specs.db`。
+## Skill 设计原则
+
+1. **每个 skill 是一个 .md 文件** — 包含 methodology prompt + 质量规则 + 交互流程
+2. **Skill 不调用外部服务** — 只用 Claude 原生工具（Read/Glob/Grep/Bash/Write）
+3. **交互式** — skill 可以问用户问题、展示中间结果、让用户引导方向
+4. **幂等** — 重复执行 build 应该得到相同结果
+5. **增量** — detect/update 只处理变更部分
+
+## Dashboard 设计原则
+
+- **只读** — 不修改 .shadowrepo/ 数据
+- **静态** — 纯 HTML/JS，直接用浏览器打开
+- **面向非工程师** — PM、设计师能看懂 feature 树和 spec 覆盖率
+- **数据流单向** — skill 写 JSON → dashboard 读 JSON 渲染
 
 ## Phase 2 预留
 
-- tree-sitter symbol extraction（code-intel 扩展）
-- PageRank 文件重要性排序
-- `get_file_context`, `get_feature_context` tools
-- `get_stale_specs`, `mark_specs_stale` tools
-- `.shadowrepo/config.json` 用户自定义配置
+- Preview skill（feature PRD → 影响分析）
+- Dashboard 增强（时间线、diff 可视化）
+- 多 repo 支持
+- CI 集成（PR 时自动 detect）
 
 ---
 
-_Origin: ADR-024 + approved implementation plan_
+_Origin: ADR-026 (Skill Suite Pivot)_

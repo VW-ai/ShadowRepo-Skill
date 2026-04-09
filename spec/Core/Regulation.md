@@ -4,44 +4,36 @@
 
 ## 文档规范
 
-- **先更新文档再改代码。** 设计变更（schema 修改、新 tool、类型变更）必须先更新 spec/，再写实现。
+- **先更新文档再改代码。** 设计变更必须先更新 spec/，再写实现。
 - **代码变更后更新关联文档。** 每次 commit 后检查 spec/ 是否需要同步。
 - **每个文件 <= 150 行。** 超过则拆分。拆分后更新上级 Meta.md。
 - **每个新文件夹必须有 Meta.md。**
 
-## 代码规范
+## Skill 规范
 
-- **语言**: TypeScript (strict mode)
-- **命名**: camelCase（变量/函数），PascalCase（类型/接口），UPPER_SNAKE_CASE（常量）
-- **格式化**: Prettier（默认配置）+ ESLint
-- **不允许 any 类型**，除非有明确注释说明原因
+- **每个 skill 是独立的 .md 文件**，放在 `skills/` 目录。
+- **Skill 只用 Claude 原生工具** — Read/Glob/Grep/Bash/Write。不引入外部依赖。
+- **Skill 必须是交互式的** — 关键决策点让用户确认，不自行假设。
+- **Skill 输出写入 `.shadowrepo/`** — JSON 格式，git 可 diff。
 
-## 架构约束
+## 数据规范
 
-- **MCP tools 是唯一对外接口。** 不暴露 HTTP/REST/CLI 查询。
 - **Spec 是原子单元。** 所有 grouping（Feature）都是对 Specs 的聚合。
-- **置信度是 0.0-1.0 浮点数。** 不用等级制。
-- **SQLite 只存 JSON blob。** Spec/Feature 的 data 列存完整 JSON，其他列是索引。
-- **不直接调用 LLM。** 本 server 只提供工具，Claude Code 做所有推理。
+- **Feature 必须形成树形结构** — product = root，不允许 flat list。
+- **Spec 密度目标 ~150-200 条** per medium repo。质量优先，不追求数量。
+- **JSON 是唯一存储格式。** 不用 SQLite，除非证明 JSON 不够用。
 
 ## Git 工作流
 
 - **分支策略**: feature branch → PR → main
 - **Commit message**: `type(scope): description`，type = feat/fix/docs/refactor/test
 
-## 测试要求
+## Dashboard 规范
 
-- **Store 操作 → 必须有单元测试**（CRUD + batch + edge cases）
-- **code-intel 模块 → 必须有 fixture 测试**（file-discovery, git-ops）
-- **MCP tool → snapshot test 验证输出 JSON 结构**
-- **整体 → 至少一个集成测试**（启动 server → 调 tool → 验证响应）
-
-## 错误处理
-
-- **Store 写入失败 → 事务回滚，返回 MCP error response**
-- **文件读取失败 → 返回错误信息在 tool response 中，不 crash**
-- **git 命令失败 → graceful degradation，返回空结果 + 错误提示**
+- **只读视图** — dashboard 不修改 `.shadowrepo/` 数据
+- **纯静态** — HTML/JS，不需要 build step 或 server
+- **数据流单向** — skill 写 → dashboard 读
 
 ---
 
-_Origin: parent ShadowRepo Regulation.md distill，去掉了 pipeline/BullMQ/LLM 相关约束_
+_Origin: ADR-026 (Skill Suite Pivot)，去掉了 MCP/TypeScript/SQLite/测试相关约束_

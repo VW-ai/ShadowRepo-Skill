@@ -1,80 +1,91 @@
-# ShadowRepo-MCP — 产品定义
+# ShadowRepo — 产品定义
 
 ## 一句话
 
-**MCP server** — 扫描代码仓库，自动蒸馏结构化语义知识（代码背后的 why），通过 MCP tools 注入给 Claude Code。
+**Claude Code Skill Suite** — 扫描代码仓库，构建结构化语义知识图（feature 树 + spec 图），让人和 AI 都能感知代码背后的 why。
 
 ## 要解决的问题
 
-AI coding agents 能读代码，但看不见代码背后的决策。为什么用 JWT 而不是 session？为什么这个函数要这样写？这些 why 散落在 PR 讨论、commit message、代码注释里，AI agent 看不到。
-
-ShadowRepo-MCP 作为 Claude Code 的 MCP server 运行，提供语义知识的存储和查询工具。Claude Code 在正常工作流中**自动调用**这些工具，**透明增强**自己的代码理解能力。
+代码背后的决策（为什么用 JWT？为什么这样写？）散落在 PR 讨论、commit message、注释里。AI 可以读代码，但**人**看不到全貌。ShadowRepo 让非工程师也能通过 dashboard 理解代码结构和变化。
 
 ## 核心原则
 
-1. **AI-First, Human-Auditable**: 第一消费者是 Claude Code。Specs 是结构化数据 + 置信度，但人也能读。
-2. **Zero-Input Documentation**: 用户不需要写任何东西。Claude Code 自动从代码 + 文档 + git 历史中提取。
-3. **Accuracy Over Coverage**: 宁可少提取，也不给 AI 错误 context。置信度是核心机制。
+1. **Human-First, AI-Powered**: 第一价值是让人感知代码。AI 是手段，不是目的。
+2. **Transparency**: 每一步操作用户都能看到、介入、引导。
+3. **Accuracy Over Coverage**: 宁可少提取，也不给错误 context。~150-200 高质量 specs per medium repo。
 
-## 10x 时刻（MCP-first）
+## 产品形态
 
-### 安装（一次性，30 秒）
-```jsonc
-// ~/.claude/settings.json
-{ "mcpServers": { "shadowrepo": { "command": "npx", "args": ["-y", "@shadowrepo/mcp"] } } }
+**一组 Claude Code Skills**，每个 skill 对应一个核心能力：
+
+| # | Skill | 方向 | 用户场景 |
+|---|-------|------|----------|
+| 1 | **Build** | 建图 | "帮我扫描这个项目，构建 shadowRepo" |
+| 2 | **Detect** | 感知 | "最近的代码变更影响了哪些 spec？" |
+| 3 | **Update** | 同步 | "根据 drift 更新 shadowRepo" |
+| 4 | **Render** | 输出 | "给新人生成一份 onboarding guide" |
+| 5 | **Preview** | 预演 | "这个 feature PRD 会影响哪些现有模块？"（future） |
+
+### 10x 时刻
+
+```
+用户: /shadowrepo build
+→ Claude 扫描代码 + 文档 + git 历史
+→ 构建 feature 树 + spec 图，写入 .shadowrepo/
+→ "完成。12 features, 87 specs, 覆盖 94% 文件"
+
+用户: /shadowrepo detect
+→ "检测到 8 个 spec drift：3 个 contract 变更，5 个 intent 偏移"
+→ 逐条展示变更内容 + 影响范围
+→ 用户选择更新或跳过
+
+PM 打开 dashboard:
+→ 看到 feature 树、spec 覆盖率、最近变更
+→ 不用问工程师 "这块代码干嘛的"
 ```
 
-### 之后的日常（用户无感知）
-```
-用户: "帮我重构 src/query/builder.ts"
+## 存储
 
-Claude Code（内部，用户看不见）:
-  → 调 shadowrepo.query_specs(file: "src/query/builder.ts")
-  → 拿到: contract "所有 query 方法必须返回 Promise"
-          constraint "builder 是 immutable，每次返回新实例"
-          intent "支持链式调用，对标 knex API 风格"
-  → 重构时自动遵守这些约束
+- `.shadowrepo/` 目录，JSON 文件
+- Git 可 diff，零依赖
+- Skill 直接读写，不需要 server 进程
 
-用户看到的: Claude Code 没犯低级错误。
-```
+## Dashboard
 
-**用户唯一的感知是：Claude Code 变得更懂我的代码了。**
+- HTML 只读视图，读 `.shadowrepo/` JSON 渲染
+- 数据流单向：skill 写 → dashboard 读
+- 面向非工程师：PM、设计师、新人
 
 ## 产品范围
 
-### 包含（v0.1 交付物）
+### v0.1 包含
 
 | 能力 | 说明 |
 |------|------|
-| 代码扫描 | 文件发现 + 目录树 + README |
-| 源码读取 | 批量读源码和文档 |
-| Spec 存储 | SQLite 持久化 specs + features |
-| MCP 查询 | 按 file/feature/type 查询 specs |
-| 覆盖率追踪 | 哪些文件有 specs，哪些没有 |
-| 增量检测 | git diff 找出变更文件 |
-| 文档提取 | 从 README/ADR/CHANGELOG 提取知识 |
-| npm 分发 | `npx @shadowrepo/mcp` 零安装 |
+| Build skill | 从代码提取 spec 图 + feature 树 |
+| Detect skill | 代码-spec drift detection |
+| Update skill | 根据 drift 更新 .shadowrepo/ |
+| Render skill | 从 spec 数据生成文档 |
+| JSON 存储 | .shadowrepo/ 结构化数据 |
+| Dashboard | HTML 只读可视化 |
 
-### 不包含
+### 不包含（v0.1）
 
 | 能力 | 原因 |
 |------|------|
-| tree-sitter symbol 分析 | Phase 2 |
-| 智能查询（embedding 检索） | Claude Code 自己决定查什么 |
-| VSCode 插件 | MCP 天然被 IDE 消费 |
-| Web Dashboard | MCP 是唯一接口 |
+| Preview skill | v0.2，依赖 build + detect 成熟 |
 | 多 repo | v0.1 单 repo |
+| 实时监听 | Skill 按需执行，不需要 watch mode |
 
-## 成功标准（基于实验数据）
+## 成功标准
 
 | 指标 | 目标 | 说明 |
 |------|------|------|
-| Spec 数量 | >= 500 | 中等 repo（~280 文件） |
-| 覆盖率 | >= 90% | 有 spec 的文件占比 |
-| MCP 响应时间 | < 500ms | query_specs 查询延迟 |
-| 零配置使用 | 一行 JSON | settings.json 加一行即可 |
-| 代码量 | < 3k LOC | 保持简洁 |
+| Spec 密度 | 150-200 条 | 中等 repo，高质量 why |
+| Feature 树 | 完整树形 | product=root，不是 flat list |
+| Drift 检测 | < 30s | 增量 diff，秒级完成 |
+| 非工程师可用 | Dashboard | PM 能独立看懂 |
 
 ---
 
-_Origin: ADR-024 (MCP-First Architecture Pivot) + parent ShadowRepo Product.md distill_
+_Origin: ADR-024 → ADR-026 (Skill Suite Pivot)_

@@ -1,21 +1,12 @@
-# ShadowRepo-MCP
+# ShadowRepo
 
-> MCP server — 扫描代码仓库，自动蒸馏结构化语义知识（代码背后的 why），通过 MCP tools 注入给 Claude Code。
+> Claude Code Skill Suite — 扫描代码仓库，构建结构化语义知识图（feature 树 + spec 图），让人和 AI 都能感知代码背后的 why。
 >
-> 前身 ShadowRepo 的 MCP-first 架构 pivot（ADR-024）。300 LOC 实验验证 = 15k LOC pipeline 同等质量。
+> 历经两次 pivot：15k LOC pipeline → MCP server（ADR-024）→ Skill Suite（ADR-026）。
 
-## 技术栈
+## 产品形态
 
-- **语言**: TypeScript (strict mode)
-- **运行时**: Node.js >= 20
-- **存储**: SQLite (better-sqlite3)
-- **协议**: MCP SDK (@modelcontextprotocol/sdk)
-- **测试**: Vitest
-- **格式化**: Prettier + ESLint
-
-## 当前阶段
-
-v0.1 实现中。设计已完成、实验已验证（Kysely: 543 specs / 100% coverage）。
+一组 Claude Code Skills + HTML Dashboard。Skills 从代码提取语义知识写入 `.shadowrepo/` JSON，Dashboard 读 JSON 渲染给非工程师。
 
 ## 铁律
 
@@ -34,22 +25,15 @@ v0.1 实现中。设计已完成、实验已验证（Kysely: 543 specs / 100% co
 | 路径 | 内容 |
 |------|------|
 | spec/Meta.md | 项目全貌路由 |
-| spec/Core/Product.md | 产品定义 + MCP-first 用户场景 |
+| spec/Core/Product.md | 产品定义 + 五个 skill 场景 |
 | spec/Core/Technical.md | 技术栈 + 项目结构 |
 | spec/Core/Regulation.md | 开发硬约束 |
-| spec/Decisions/ | 架构决策记录（ADR-024 起） |
+| spec/Decisions/ADR-026.md | 当前架构决策（Skill Suite Pivot） |
 | spec/Todo.md | 工作计划 + 延期任务 |
 | spec/Progress/LATEST.md | 最近进展 |
+| skills/ | Skill .md 文件 |
+| dashboard/ | HTML 只读可视化 |
 | context/ | Parent ShadowRepo（submodule，纯参考） |
-
-## 常用命令
-
-```bash
-pnpm install          # 安装依赖
-pnpm build            # TypeScript 编译
-pnpm test             # 运行测试
-pnpm start            # 启动 MCP server（开发用）
-```
 
 ## Parent Repo 参考
 
