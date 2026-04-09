@@ -4,7 +4,6 @@ description: >
   Cold-start a ShadowRepo for a codebase. Scans the entire repo, builds a feature tree
   and spec graph, writes structured JSON to .shadowrepo/. Use when: "build shadowrepo",
   "scan this project", "create a shadow repo", or first-time setup.
-allowed-tools: Bash, Read, Write, Glob, Grep, Agent
 ---
 
 # ShadowRepo Build

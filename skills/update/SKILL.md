@@ -4,7 +4,6 @@ description: >
   Update ShadowRepo based on detected drift. Runs check first, then does a scoped
   rebuild on affected areas. Use when: "update shadowrepo", "sync specs",
   "fix drift", "bring shadowrepo up to date".
-allowed-tools: Bash, Read, Write, Glob, Grep, Agent
 ---
 
 # ShadowRepo Update

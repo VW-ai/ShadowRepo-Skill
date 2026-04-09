@@ -12,8 +12,6 @@ cd ShadowRepo-Skill
 ./install.sh
 ```
 
-Requires [gum](https://github.com/charmbracelet/gum) for pretty output (optional, falls back to plain text).
-
 ## Usage
 
 ```

@@ -4,7 +4,6 @@ description: >
   Generate human-readable documentation from ShadowRepo data. Supports onboarding guides,
   architecture overviews, feature deep-dives, and changelogs. Runs check first to ensure
   specs are current. Use when: "render docs", "generate onboarding guide", "architecture overview".
-allowed-tools: Bash, Read, Write, Glob, Grep
 ---
 
 # ShadowRepo Render

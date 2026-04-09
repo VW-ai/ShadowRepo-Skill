@@ -6,7 +6,6 @@ description: >
   Six commands: build, check, update, render, preview, help.
   Use when: /shadowrepo, "build a shadow repo", "check for drift", "update specs",
   "render docs", "what would this change affect", "shadowrepo help".
-allowed-tools: Bash, Read, Write, Glob, Grep, Agent
 ---
 
 # ShadowRepo

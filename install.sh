@@ -33,20 +33,11 @@ if [ "$1" = "remove" ]; then
   [ -L "$CLAUDE_SKILLS/shadowrepo" ] && rm "$CLAUDE_SKILLS/shadowrepo"
 
   if [ "$removed" -gt 0 ]; then
-    if command -v gum >/dev/null 2>&1; then
-      echo ""
-      gum style --border double --padding "1 2" --border-foreground 1 \
-        "◆ ShadowRepo — Uninstalled" \
-        "" \
-        "Removed $removed skills from ~/.claude/skills/"
-      echo ""
-    else
-      echo ""
-      echo "  ◆ ShadowRepo — Uninstalled"
-      echo ""
-      echo "  Removed $removed skills from ~/.claude/skills/"
-      echo ""
-    fi
+    echo ""
+    echo "  ◆ ShadowRepo — Uninstalled"
+    echo ""
+    echo "  Removed $removed skills from ~/.claude/skills/"
+    echo ""
   else
     echo "  Nothing to remove."
   fi
@@ -81,7 +72,7 @@ case "$MODE" in
 esac
 
 if command -v gum >/dev/null 2>&1; then
-  # ─── gum TUI ──────────────────────────────────────────
+  # ─── gum TUI ──────────────────────────────────────
   SKILLS_LINES=""
   for i in "${!SKILL_NAMES[@]}"; do
     SKILLS_LINES+="$(printf "  /shadowrepo-%-8s  %s" "${SKILL_NAMES[$i]}" "${SKILL_DESCS[$i]}")"$'\n'
@@ -105,9 +96,8 @@ if command -v gum >/dev/null 2>&1; then
     "  4. /shadowrepo-update   fix drifted specs" \
     "  5. /shadowrepo-render   generate docs"
   echo ""
-
 else
-  # ─── Plain ASCII fallback ─────────────────────────────
+  # ─── Plain fallback ───────────────────────────────
   echo ""
   echo "  $TITLE"
   echo "  Semantic Code Knowledge Graph"

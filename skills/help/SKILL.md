@@ -3,37 +3,34 @@ name: shadowrepo-help
 description: >
   Show all ShadowRepo capabilities and usage. Use when: "shadowrepo help",
   "what can shadowrepo do", "how to use shadowrepo".
-allowed-tools: Read
 ---
 
 # ShadowRepo Help
 
-Display capabilities and usage instructions.
-
-## Output
+Output this exactly:
 
 ```
-ShadowRepo — Semantic Code Knowledge Graph
+◆ ShadowRepo
+  Semantic Code Knowledge Graph
 
-Commands:
-  /shadowrepo build     Cold-start: scan repo, build feature tree + spec graph
-  /shadowrepo check     Detect drift between code and specs
-  /shadowrepo update    Resolve drift: re-extract affected specs
-  /shadowrepo render    Generate docs from spec data
-  /shadowrepo preview   Impact assessment for planned changes (coming soon)
-  /shadowrepo help      Show this help
+  Commands:
 
-What it produces:
-  .shadowrepo/
-  ├── features.json     Feature tree (product → sub-features)
-  ├── specs.json        Semantic specs (the WHY behind code)
-  ├── coverage.json     Which files have specs, which don't
-  └── meta.json         Repo metadata + last scan info
+    /shadowrepo-build    Build feature tree + spec graph
+    /shadowrepo-check    Detect code-spec drift
+    /shadowrepo-update   Fix drifted specs
+    /shadowrepo-render   Generate docs from specs
+    /shadowrepo-preview  Impact assessment (coming soon)
+    /shadowrepo-help     Show this screen
 
-Typical workflow:
-  1. /shadowrepo build        — first time setup
-  2. ... write code ...
-  3. /shadowrepo check        — see what specs drifted
-  4. /shadowrepo update       — fix drifted specs
-  5. /shadowrepo render       — generate docs for your team
+  Output:
+
+    .shadowrepo/
+    ├── features.json    Feature tree (product → sub-features)
+    ├── specs.json       Semantic specs (the WHY behind code)
+    ├── coverage.json    File coverage map
+    └── meta.json        Repo metadata
+
+  Workflow:
+
+    build → code → check → update → render
 ```

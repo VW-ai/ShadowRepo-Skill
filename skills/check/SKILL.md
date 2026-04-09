@@ -4,7 +4,6 @@ description: >
   Detect drift between code and existing ShadowRepo specs. Compares git changes against
   spec anchors to find content changes, orphaned anchors, and uncovered new files.
   Use when: "check for drift", "is shadowrepo up to date", "what specs are stale".
-allowed-tools: Bash, Read, Glob, Grep
 ---
 
 # ShadowRepo Check

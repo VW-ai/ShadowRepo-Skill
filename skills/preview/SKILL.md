@@ -4,7 +4,6 @@ description: >
   Impact assessment: given a feature doc or PRD, analyze how it would affect the existing
   ShadowRepo. Runs check first to ensure specs are current. v0.2 — stub implementation.
   Use when: "what would this change affect", "preview impact", "impact assessment".
-allowed-tools: Bash, Read, Glob, Grep
 ---
 
 # ShadowRepo Preview
